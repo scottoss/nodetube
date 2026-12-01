@@ -16,7 +16,7 @@ const mongoose = require('mongoose');
 const passport = require('passport');
 const expressValidator = require('express-validator');
 const expressStatusMonitor = require('express-status-monitor');
-const sass = require('node-sass-middleware');
+const sass = require('./lib/sassMiddleware');
 const timeout = require('connect-timeout');
 const favicon = require('serve-favicon');
 const useragent = require('express-useragent');
@@ -452,12 +452,15 @@ if(cluster.isMaster){
     });
 
     // warn user if ffmpeg is not installed
-    commandExists('ffmpeg')
-      .then(function(){
-        // ffmpeg installed
-      }).catch(function(){
+    const ffmpegInstalled = commandExists('ffmpeg')
+      .then(() => true)
+      .catch(() => require('fs').existsSync(require('@ffmpeg-installer/ffmpeg').path));
+
+    ffmpegInstalled.then(installed => {
+      if(!installed){
         console.log('WARNING: ffmpeg IS NOT INSTALLED. Video uploads will fail. \n');
-      });
+      }
+    });
 
     if(process.env.MODERATION_UPDATES_TO_DISCORD == 'true') console.log('SENDING MODERATION REQUESTS TO DISCORD \n');
 
