@@ -258,6 +258,11 @@ exports.postFileUpload = async(req, res) => {
 
     const user = req.user;
 
+    if(!user){
+      res.status(401);
+      return res.send('Please login to upload');
+    }
+
     const { channelUrl } = user;
 
     // setup logobject for winston
@@ -299,11 +304,11 @@ exports.postFileUpload = async(req, res) => {
         fileExtension = '.mp4';
       }
 
-      if(category == 'undefined' || category == undefined){
+      if(!category || category == 'undefined'){
         category = 'uncategorized';
       }
 
-      if(subcategory == 'undefined' || subcategory == undefined){
+      if(!subcategory || subcategory == 'undefined'){
         subcategory = 'uncategorized';
       }
 
@@ -355,7 +360,17 @@ exports.postFileUpload = async(req, res) => {
           upload.visibility = 'pending';
         }
 
-        await upload.save();
+        try {
+          await upload.save();
+        } catch(saveErr) {
+          uploadLogger.error('Upload validation failed', Object.assign({}, logObject, { error: saveErr.message }));
+          if(!responseSent){
+            responseSent = true;
+            res.status(500);
+            res.send({ message: 'UPLOAD-VALIDATION-FAILED', error: saveErr.message });
+          }
+          return;
+        }
 
         // uploadLogger.info('Upload document added to db', Object.assign({}, logObject, upload));
 

@@ -141,7 +141,9 @@ exports.channels = async(req, res) => {
   // get and render
   try {
 
-    let channels = await getFromCache.getChannels(req.query.within, limit, skipAmount);
+    let channels = await User.find({
+      status: { $ne: 'restricted' }
+    }).sort({ createdAt: -1 }).skip(skipAmount).limit(limit + 1).lean();
 
     // let uploads = await getUploads.getUploads(req.query.within, limit, skipAmount);
 

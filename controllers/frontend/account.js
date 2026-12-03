@@ -874,8 +874,9 @@ exports.editUpload = async(req, res) => {
  * Log out.
  */
 exports.logout = (req, res) => {
-  req.logout();
-  res.redirect('/');
+  req.logout(() => {
+    res.redirect('/');
+  });
 };
 
 /**

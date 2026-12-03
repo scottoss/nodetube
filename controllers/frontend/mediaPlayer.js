@@ -116,6 +116,13 @@ exports.getMedia = async(req, res) => {
       });
     }
 
+    if(!user || !upload){
+      res.status(404);
+      return res.render('error/404', {
+        title: 'Not Found'
+      });
+    }
+
     // indicates a 'shortened' media player url, if not plus spit out
     if(amountOfSlashes === 2 && user.plan !== 'plus'){
       res.status(404);

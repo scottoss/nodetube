@@ -210,6 +210,25 @@ if(cluster.isMaster){
     app.use(passport.session());
     app.use(flash());
 
+    // route migrated views through the React frontend
+    const reactViews = require('./lib/reactViews');
+    const renderReact = require('./lib/renderReact');
+    app.use((req, res, next) => {
+      const originalRender = res.render.bind(res);
+      res.render = function(view, locals, callback) {
+        if (typeof locals === 'function') {
+          callback = locals;
+          locals = {};
+        }
+        const reactPage = reactViews[view];
+        if (reactPage) {
+          return renderReact(res, reactPage, locals || {});
+        }
+        return originalRender(view, locals, callback);
+      };
+      next();
+    });
+
     app.use(function(req, res, next){
       req.headers.origin = req.headers.origin || req.headers.host;
       next();
