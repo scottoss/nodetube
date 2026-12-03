@@ -19,9 +19,17 @@ const options = {
   define: { 'process.env.NODE_ENV': '"development"' }
 };
 
+const build = () => esbuild.build(options).then(() => {
+  // bump the version file so clients fetch the new bundle
+  require('fs').writeFileSync(
+    path.join(__dirname, '..', 'public', 'react', 'version.txt'),
+    String(Date.now())
+  );
+}).catch(() => process.exit(1));
+
 if (watch) {
   esbuild.context(options).then(ctx => ctx.watch());
   console.log('React client watching for changes…');
 } else {
-  esbuild.build(options).catch(() => process.exit(1));
+  build();
 }
