@@ -1,0 +1,9 @@
+{
+  "ignore": [
+    "public/**",
+    "upload/**",
+    "node_modules/**",
+    "*.log"
+  ],
+  "ext": "js"
+}

@@ -45,7 +45,7 @@ const backblaze = require('../../lib/uploading/backblaze');
 
 // console.log(`SAVE AND SERVE FILES DIRECTORY: ${saveAndServeFilesDirectory}`);
 
-var resumable = require('../../lib/uploading/resumable.js')(__dirname +  '/upload');
+var chunkTransport = require('../../lib/uploading/chunkTransport');
 
 const moderationUpdatesToDiscord = process.env.MODERATION_UPDATES_TO_DISCORD == 'true';
 
@@ -286,11 +286,11 @@ exports.postFileUpload = async(req, res) => {
     // let upload = setUpload()
 
     /** WHEN A NEW CHUNK IS COMPLETED **/
-    resumable.post(req, async function(status, filename, original_filename, identifier){
+    chunkTransport.post(req, res, async function(status, filename, original_filename, identifier){
 
       let{ category, subcategory, rating } = req.query;
 
-      const { resumableTotalSize, resumableChunkNumber, resumableTotalChunks } = req.body;
+      const { resumableTotalSize, resumableChunkNumber, resumableTotalChunks } = req.chunkInfo;
 
       uploadLogger.info(`Processing chunk number ${resumableChunkNumber} of ${resumableTotalChunks} `, logObject);
       const fileName = filename;

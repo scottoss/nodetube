@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { useShell } from '../shellContext';
 import { PageTitle, Panel, Alert } from '../components/ui';
+import { uploadFile } from '../lib/uploader';
 
 export default function Upload({ uploadUrl, categories, maxRatingAllowed, plusEnabled, maxSize }) {
   const shell = useShell();
@@ -16,16 +17,8 @@ export default function Upload({ uploadUrl, categories, maxRatingAllowed, plusEn
   const [progress, setProgress] = useState(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
-  const resumableRef = useRef(null);
   const fileInputRef = useRef(null);
   const thumbInputRef = useRef(null);
-
-  useEffect(() => {
-    const s = document.createElement('script');
-    s.src = '/js/lib/resumable.js';
-    document.body.appendChild(s);
-    return () => s.remove();
-  }, []);
 
   const catList = categories || [];
   const selectedCat = catList.find(c => c.name === category);
@@ -37,79 +30,53 @@ export default function Upload({ uploadUrl, categories, maxRatingAllowed, plusEn
     if (!file) { setError('Please choose a file first.'); return; }
     if (!title.trim()) { setError('Please enter a title.'); return; }
     if (!rating) { setError('Please select a rating.'); return; }
-    if (typeof Resumable === 'undefined') { setError('Upload library not loaded yet, try again.'); return; }
-
-    const r = new Resumable({
-      target: uploadUrl || '/upload',
-      chunkSize: 25 * 1000 * 1000,
-      simultaneousUploads: 1,
-      testChunks: false,
-      throttleProgressCallbacks: 100,
-      maxFiles: 1,
-      maxFileSize: (maxSize || 500) * 1024 * 1024,
-      maxFileSizeErrorCallback: () => setError(`Please upload a file smaller than ${maxSize || 500} MB`)
-    });
-
-    if (!r.support) {
-      setError("Sorry, your browser isn't supported currently, please update your browser");
+    if (file.size > (maxSize || 500) * 1024 * 1024) {
+      setError(`Please upload a file smaller than ${maxSize || 500} MB`);
       return;
     }
 
-    resumableRef.current = r;
     setProgress(0);
     setStatus('Uploading…');
 
-    r.on('fileProgress', f => setProgress(Math.round(f.progress() * 100)));
-
-    r.on('fileSuccess', async (f, response) => {
-      try {
-        const data = JSON.parse(response);
-        if (data.message === 'ALREADY-UPLOADED') {
-          setError('Sorry, this file has already been uploaded.');
-          setStatus('');
-          setProgress(null);
-          return;
-        }
-        const redirectUrl = data.url;
-        if (thumbnail && redirectUrl) {
-          const fd = new FormData();
-          fd.append('thumbnailFile', thumbnail);
-          fd.append('uploadUniqueTag', data.uniqueTag);
-          await fetch('/api/uploadFileThumbnail', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(() => {});
-        }
-        if (redirectUrl) window.location.href = redirectUrl;
-      } catch (e) {
-        setError('Upload finished but response could not be parsed.');
+    uploadFile({
+      file,
+      fields: {
+        title: title.trim(),
+        description,
+        uploadToken: user.uploadToken || '',
+        visibility: visibility || 'public',
+        rating,
+        category: category || 'uncategorized',
+        subcategory: subcategory || 'uncategorized'
+      },
+      onProgress: p => setProgress(Math.round(p * 100))
+    }).then(async data => {
+      if (data.message === 'ALREADY-UPLOADED') {
+        setError('Sorry, this file has already been uploaded.');
         setStatus('');
+        setProgress(null);
+        return;
       }
-    });
-
-    r.on('fileRetry', () => setStatus('Connection issue — retrying…'));
-
-    r.on('fileError', (f, response) => {
+      const redirectUrl = data.url;
+      if (thumbnail && redirectUrl) {
+        const fd = new FormData();
+        fd.append('thumbnailFile', thumbnail);
+        fd.append('uploadUniqueTag', data.uniqueTag);
+        await fetch('/api/uploadFileThumbnail', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(() => {});
+      }
+      if (redirectUrl) window.location.href = redirectUrl;
+    }).catch(e => {
       let msg = 'Upload failed.';
+      if (e && e.message) msg = e.message;
       try {
-        const data = JSON.parse(response);
-        if (data.message === 'UNKNOWN-FILETYPE') msg = 'Sorry, this file type is not supported.';
-        else if (data.message) msg = data.message;
-      } catch (e) {}
+        const parsed = JSON.parse(e.message);
+        if (parsed.message === 'UNKNOWN-FILETYPE') msg = 'Sorry, this file type is not supported.';
+        else if (parsed.message) msg = parsed.message;
+      } catch (err) {}
       setError(msg);
       setStatus('');
       setProgress(null);
     });
-
-    r.opts.query = {
-      title: title.trim(),
-      description,
-      uploadToken: user.uploadToken || '',
-      visibility: visibility || 'public',
-      rating,
-      category: category || 'uncategorized',
-      subcategory: subcategory || 'uncategorized'
-    };
-
-    r.addFile(file);
-    r.upload();
   };
 
   const canShowThumb = file && file.type && file.type.startsWith('video');
