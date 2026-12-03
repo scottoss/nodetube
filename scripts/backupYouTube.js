@@ -5,7 +5,7 @@ const Promise = require('bluebird');
 const fs = Promise.promisifyAll(require('fs-extra'));
 const FileType = require('file-type');
 const webp = require('webp-converter');
-const youtubedl = require('youtube-dl');
+const youtubedl = require('../lib/youtubeDlCompat');
 const spawn = require('child_process').spawn;
 
 const redisClient = require('../config/redis');

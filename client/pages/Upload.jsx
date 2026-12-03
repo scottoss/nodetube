@@ -84,6 +84,8 @@ export default function Upload({ uploadUrl, categories, maxRatingAllowed, plusEn
       }
     });
 
+    r.on('fileRetry', () => setStatus('Connection issue — retrying…'));
+
     r.on('fileError', (f, response) => {
       let msg = 'Upload failed.';
       try {
